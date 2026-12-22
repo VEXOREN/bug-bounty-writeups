@@ -23,8 +23,8 @@ The events page showed a title and a city. The response behind it also included 
 | Event field | On the page | In the public response |
 | :--- | :---: | :---: |
 | Title and city | Yes | Yes |
-| Organiser’s email | — | **Yes** |
-| Organiser’s phone number | — | **Yes** |
+| Organiser’s email | No | **Yes** |
+| Organiser’s phone number | No | **Yes** |
 
 The exposure affected about a hundred organisers. Some numbers were private mobiles, and many email addresses revealed full names. The list was public, so no account was needed.
 
