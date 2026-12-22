@@ -1,83 +1,65 @@
-<img src="./assets/hero.svg" width="100%" alt="Fixed. Just not on production. Staging is patched, production still returns email and phone.">
+<picture>
+  <source media="(max-width: 700px)" srcset="./assets/cover-mobile.gif">
+  <img src="./assets/cover.gif" width="100%" alt="Fixed, just not on production. A bug bounty write-up by VEXOREN.">
+</picture>
 
-# Fixed, just not on production
+I’d already received a bounty for reporting a leak of event organisers’ contact details. When I went back to check the fix, the same public API was still returning their email addresses and phone numbers.
 
-A public endpoint returned the e-mail addresses and phone numbers of about a hundred event organisers. After my report, the fix reached only the staging slot, and production kept serving the same data.
+**The patch worked. It was running on staging.** Production was still serving the old build.
 
-[Interactive version, also in Polish](https://vex-workbench.netlify.app/write-up)
+I submitted both reports through CERT Polska’s bug bounty programme. I’ve anonymised the service, paths and personal data.
 
-Both reports went through CERT Polska's bug bounty program and were rewarded. The service name, paths and data are anonymised.
+The [interactive version](https://vex-workbench.netlify.app/write-up) shows the request and the routing cookie behind the retest. It’s also available in Polish.
 
-| | First report | Second report |
-| --- | --- | --- |
-| Problem | API returned more than the page showed | Fix deployed to staging only |
-| Weakness | Personal data exposure | CWE-359, CWE-668 |
-| CVSS 4.0 | 6.9 Medium | 8.7 High |
-| Login required | No | No |
-| Status | Rewarded, closed | Rewarded, closed |
+| Report | CVSS 4.0 | Outcome |
+| :--- | :--- | :--- |
+| 01 · Contact details in a public response | **6.9** Medium | Rewarded and closed |
+| 02 · Production still exposed after the fix | **8.7** High | Rewarded and closed |
 
-## The leak
+## 01 · What the page left out
 
-<img src="./assets/leak.svg" width="100%" alt="The page shows a title and a city. The API response also contains contactData with an e-mail address and a phone number.">
+The events page showed a title and a city. The response behind it also included a `contactData` object for each event. The page never displayed those fields, but the server had already sent them to the browser.
 
-The site had a public list of events loaded with a POST request. Every record in the response carried a `contactData` object that the page never displayed:
+| Event field | On the page | In the public response |
+| :--- | :---: | :---: |
+| Title and city | Yes | Yes |
+| Organiser’s email | — | **Yes** |
+| Organiser’s phone number | — | **Yes** |
 
-```json
-{
-  "title": "Example event",
-  "contactData": {
-    "email": "name.surname@example.com",
-    "phone": "+48 000 000 000"
-  }
-}
-```
+The exposure affected about a hundred organisers. Some numbers were private mobiles, and many email addresses revealed full names. The list was public, so no account was needed.
 
-Some of the numbers were private mobiles, and many addresses gave away a full name. Pagination let anyone walk through every record without logging in.
+## 02 · Why the fix looked complete
 
-This is excessive data exposure: the backend sends the whole object and trusts the frontend to hide part of it.
+The service ran on Azure App Service. Two deployment slots were serving different builds behind the same address. When I compared the results during the retest, the discrepancy was clear.
 
-## The retest
+<picture>
+  <source media="(max-width: 700px)" srcset="./assets/deployment-mobile.gif">
+  <img src="./assets/deployment.gif" width="100%" alt="One public address, two different builds. Staging removed the contact details. Production still included email addresses and phone numbers.">
+</picture>
 
-<img src="./assets/slots.svg" width="100%" alt="With the routing cookie set to staging the response has no contactData. With the cookie set to self the request reaches production, which still returns it.">
+The routing behaviour was expected. The deployment was incomplete. A check against staging could pass while production kept sending personal data.
 
-The app ran on Azure App Service, which can keep several versions of an app in separate deployment slots. The `x-ms-routing-name` cookie decides which slot answers. The client can set it, and `self` means production.
+I filed a second report. The analysts reproduced the issue in **22 minutes**. The report listed **CWE-359** and **CWE-668**. The production fix went live in late November.
 
-I sent the same request to both slots:
+## 03 · Closing the gap
 
-```http
-POST /api/events HTTP/2
-Host: target.example
-Content-Type: application/json
-Cookie: x-ms-routing-name=self
-```
+I’d put two checks in place to keep this from happening again.
 
-| Cookie value | Slot | `contactData` in the response |
-| --- | --- | --- |
-| `staging` | Staging | Gone |
-| `self` | Production | Still there |
+**At the API boundary**, build the public response from an explicit list of allowed fields. Add a regression test that fails if `contactData` appears in the response.
 
-The fix itself worked. It had never been moved to production, so one cookie was enough to reach the old code every time.
+**At release time**, verify the patched build on production and every other slot that can serve public traffic. Restrict access to unused slots and reset any temporary traffic split after testing.
 
-The `Set-Cookie` headers also mentioned `TiPMix`, Azure's traffic-splitting mechanism. Some ordinary visitors were probably landing on the vulnerable slot without changing anything.
+## Disclosure timeline
 
-The cookie is a standard platform feature, not a vulnerability. The problem was two versions of the code answering behind one address, with the old one still exposing personal data.
-
-## The fix
-
-<img src="./assets/swap.svg" width="100%" alt="A slot swap moves the patched build to production, then both slots are checked separately.">
-
-1. Return only fields from an explicit allowlist, and drop contact data on the server.
-2. Move the patched build to production with a slot swap or a redeploy.
-3. Check every slot separately by forcing it with the cookie.
-4. Restrict public access to slots that don't serve users, and reset traffic splitting after testing.
-5. Add a test that fails if `contactData` ever appears in a public response.
-
-## Timeline
-
-<img src="./assets/timeline.svg" width="100%" alt="Early November: exposure reported, confirmed and rewarded, then the retest shows production still leaking. Mid November: reproduced by analysts in 22 minutes. Late November: fix live on production. December: both reports rewarded and closed.">
+<picture>
+  <source media="(max-width: 700px)" srcset="./assets/timeline-mobile.gif">
+  <img src="./assets/timeline.gif" width="100%" alt="Early November: first report, confirmation and reward, then a retest finds production still exposed. Mid-November: analysts reproduce the issue in 22 minutes. Late November: the patch reaches production. December: both reports are rewarded and closed.">
+</picture>
 
 ## What I took from it
 
-- **Retest every fix.** "Fixed" means someone deployed a patch, not that it reached every environment.
-- **Read `Set-Cookie`.** `x-ms-routing-name` and `TiPMix` hint that several versions may sit behind one address.
-- **Compare the API with the page.** Fields that appear in the response but not on screen are a good place to start.
+If I’d stopped at the first clean response, I’d have missed the production leak. My takeaway was to record **which build answered** alongside the result of a retest.
+
+---
+
+[**VEXOREN**](https://github.com/VEXOREN) · [Security portfolio](https://vex-workbench.netlify.app/?mode=security) · [More projects](https://github.com/VEXOREN?tab=repositories)
