@@ -28,7 +28,7 @@ The events page showed a title and a city. The response behind it also included 
 
 The exposure affected about a hundred organisers. Some numbers were private mobiles, and many email addresses revealed full names. The list was public, so no account was needed.
 
-## 02 · Why the fix looked complete
+## 02 · Why the data was still there
 
 The service ran on Azure App Service. Two deployment slots were serving different builds behind the same address. When I compared the results during the retest, the discrepancy was clear.
 
@@ -58,7 +58,7 @@ I’d put two checks in place to keep this from happening again.
 
 ## What I took from it
 
-If I’d stopped at the first clean response, I’d have missed the production leak. My takeaway was to record **which build answered** alongside the result of a retest.
+A clean response from staging said nothing about production. My takeaway was to record **which build answered** alongside the result of a retest.
 
 ---
 
