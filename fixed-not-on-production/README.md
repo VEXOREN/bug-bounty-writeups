@@ -4,6 +4,8 @@
 
 A public endpoint returned the e-mail addresses and phone numbers of about a hundred event organisers. After my report, the fix reached only the staging slot, and production kept serving the same data.
 
+[Interactive version, also in Polish](https://vex-workbench.netlify.app/write-up)
+
 Both reports went through CERT Polska's bug bounty program and were rewarded. The service name, paths and data are anonymised.
 
 | | First report | Second report |
