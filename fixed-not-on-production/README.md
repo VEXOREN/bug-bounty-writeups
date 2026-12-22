@@ -60,6 +60,11 @@ I’d put two checks in place to keep this from happening again.
 
 A clean response from staging said nothing about production. My takeaway was to record **which build answered** alongside the result of a retest.
 
----
+[Security portfolio](https://vex-workbench.netlify.app/?mode=security) · [More write-ups](../)
 
-[**VEXOREN**](https://github.com/VEXOREN) · [Security portfolio](https://vex-workbench.netlify.app/?mode=security) · [More projects](https://github.com/VEXOREN?tab=repositories)
+<a href="https://github.com/VEXOREN">
+<picture>
+  <source media="(max-width: 700px)" srcset="../assets/writeups/footer-mobile.gif">
+  <img src="../assets/writeups/footer.gif" width="100%" alt="View VEXOREN on GitHub">
+</picture>
+</a>
